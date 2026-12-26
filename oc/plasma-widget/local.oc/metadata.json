@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Category": "System Information",
+        "Description": "Local coding model: what is loaded, sessions, VRAM and RAM; load, unload or stop it, open opencode",
+        "Icon": "cpu",
+        "Id": "local.oc",
+        "License": "MIT",
+        "Name": "oc local model",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

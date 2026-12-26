@@ -14,7 +14,9 @@
 #   oc image "prompt"         make a picture with the local image model; --edit FILE changes one (oc image --help)
 #   oc video "prompt"         make a short clip with sound; --cast NAME keeps a person the same (oc video --help)
 #   oc setup [image|video]     get the engine and model files oc image and oc video need; alone: what is missing
+#   oc load MODEL              load a model now, before the first message needs it
 #   oc unload                  unload the running model now (keeps the services)
+#   oc start                   start the services without opening anything (no model is loaded)
 #   oc stop                    unload and stop the services (llama-swap, oc-gate)
 #   oc gui                     small zenity window (oc-gui)
 #   oc log                     follow the logs
@@ -198,6 +200,40 @@ finish() {
   [ -z "${pick_file:-}" ] || "$PICK" end "$pick_file" || say "the \"Allow always\" answers of this session could not be removed; the next oc --pick tries again"
 }
 
+vram_mib() {  # "used, total" in MiB: nvidia-smi, else the AMD card with the most memory (amdgpu in sysfs); nothing if neither
+  local v d t best=0 out=""
+  v=$(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)
+  [[ "$v" =~ ^[0-9]+,\ *[0-9]+$ ]] && { echo "$v"; return; }   # nvidia-smi prints its errors on stdout
+  for d in /sys/class/drm/card*/device; do
+    t=$(cat "$d/mem_info_vram_total" 2>/dev/null) || continue
+    [ "$t" -gt "$best" ] && { best=$t; out="$(( $(cat "$d/mem_info_vram_used") / 1048576 )), $(( t / 1048576 ))"; }
+  done
+  [ -z "$out" ] || echo "$out"
+}
+
+known_models() {  # ids llama-swap can start, one per line
+  curl -sf -m 3 "$SWAP/v1/models" 2>/dev/null | python3 -I -c 'import sys,json
+try: d=json.load(sys.stdin)
+except Exception: sys.exit()
+for m in d.get("data",[]): print(m["id"])' ; }
+
+cmd_load() {
+  local m="${1:-}" now other
+  [ -n "$m" ] || { say "usage: oc load MODEL   (one of: $(known_models | tr '\n' ' '))"; return 2; }
+  services_up || return 1
+  known_models | grep -qxF -- "$m" || { say "no model $m; there is: $(known_models | tr '\n' ' ')"; return 2; }
+  now=$(running_models)
+  [ "$now" = "$m ready" ] && { echo "$m is already loaded"; return 0; }
+  other=$(grep -vF -- "$m " <<< "$now")
+  if [ "$(gate_state)" = busy ] || { [ -n "$other" ] && [ "$(sessions)" -gt 0 ]; }; then
+    ask "The model is in use. Load $m anyway? Work in progress may be cut off." || { echo "not done"; return 1; }
+  fi
+  check_conflicts
+  curl -s -o /dev/null -m 330 "$SWAP/upstream/$m/health"   # any request starts it; not every engine has /health, so the answer is not checked
+  if running_models | grep -qxF -- "$m ready"; then log "loaded $m"; echo "loaded $m"
+  else say "$m did not load; see: oc log"; return 1; fi
+}
+
 cmd_status() {
   local n
   n=$(sessions)
@@ -205,7 +241,7 @@ cmd_status() {
   echo "services: llama-swap $(systemctl --user is-active llama-swap.service), oc-gate $(systemctl --user is-active oc-gate.service)"
   local rm; rm=$(running_models); echo "running model: ${rm:-none}"
   echo "gate: $(curl -sf -m 3 "$GATE/gate/status" 2>/dev/null || echo down)"
-  echo "VRAM used: $(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader 2>/dev/null)"
+  echo "VRAM used: $(vram_mib | sed 's/, */ MiB, /; s/$/ MiB/')"
   echo "RAM: $(free -g | awk '/Mem:/{print $3" GB used, "$7" GB available of "$2}')"
 }
 
@@ -213,19 +249,19 @@ cmd_status_json() {  # one line of JSON for the bar widget
   local n g v
   n=$(sessions)
   g=$(curl -sf -m 2 "$GATE/gate/status" 2>/dev/null) || g=null
-  v=$(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)
-  N="$n" G="$g" V="$v" M="$(running_models)" \
+  v=$(vram_mib)
+  N="$n" G="$g" V="$v" M="$(running_models)" K="$(known_models)" \
   S1="$(systemctl --user is-active llama-swap.service)" S2="$(systemctl --user is-active oc-gate.service)" \
   python3 -I -c 'import os,json
 e=os.environ; v=[x.strip() for x in e["V"].split(",")]
-if len(v)!=2 or not all(x.isdigit() for x in v): v=[]   # nvidia-smi prints its errors on stdout
+if len(v)!=2 or not all(x.isdigit() for x in v): v=[]
 mem={l.split()[0]:int(l.split()[1])//1024 for l in open("/proc/meminfo") if l.split()[0] in ("MemTotal:","MemAvailable:")}
 try: g=json.loads(e["G"])
 except Exception: g=None
 ms=[(l.split()+[""])[:2] for l in e["M"].split("\n") if l.strip()]   # an embedding model may run beside the chat model
 mm=[" + ".join(m[0] for m in ms), next((m[1] for m in ms if m[1]!="ready"),"ready")] if ms else [None,None]
 print(json.dumps({"sessions":int(e["N"]),"gate_service":e["S2"]=="active","model":mm[0],"model_state":mm[1],
- "services":e["S1"]=="active" or e["S2"]=="active","gate":g,
+ "services":e["S1"]=="active" or e["S2"]=="active","gate":g,"models":e["K"].split(),
  "vram_used_mib":int(v[0]) if v else None,"vram_total_mib":int(v[1]) if len(v)>1 else None,
  "ram_total_mib":mem.get("MemTotal:"),"ram_avail_mib":mem.get("MemAvailable:")}))'
 }
@@ -243,6 +279,8 @@ case "${1:-}" in
     fi
     if [ "$1" = unload ]; then unload_all && echo "unloaded"; exit; fi
     unload_all; systemctl --user stop oc-gate.service llama-swap.service; echo "stopped"; exit ;;
+  load) cmd_load "${2:-}"; exit ;;
+  start) services_up && echo "started"; exit ;;
   gui) exec oc-gui ;;
   tools) shift; exec "$HOME/.local/lib/oc/oc-tools.py" "$@" ;;
   classify) shift; exec "$HOME/.local/lib/oc/oc-classify.py" "$@" ;;   # no lock, no services: it never loads a model
@@ -286,7 +324,7 @@ for m in r:
       *) say "usage: oc guard [on [HOT [RESUME]]|off|status]"; exit 2 ;;
     esac; exit ;;
   log) exec tail -n 40 -F "$STATE/oc.log" "$STATE/oc-gate.log" "$STATE/llama-swap.log" ;;
-  -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
+  -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
 esac
 
 client="$OPENCODE"
