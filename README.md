@@ -83,11 +83,11 @@ I've only tested it on this one PC.
 
 ### 1. Run the installer
 
-Download `oc-local-opencode-0.4.0.run` from the [releases page](https://github.com/Somnius/oc-local-opencode/releases), then:
+Download `oc-local-opencode-0.4.1.run` from the [releases page](https://github.com/Somnius/oc-local-opencode/releases), then:
 
 ```sh
-bash oc-local-opencode-0.4.0.run --check   # only looks: system, card, RAM, what you already have
-bash oc-local-opencode-0.4.0.run           # shows a menu and a plan, and asks before it does anything
+bash oc-local-opencode-0.4.1.run --check   # only looks: system, card, RAM, what you already have
+bash oc-local-opencode-0.4.1.run           # shows a menu and a plan, and asks before it does anything
 ```
 
 It asks for `sudo` only for packages and for the optional `oc tty`. llama-swap comes from its GitHub release with the checksum
