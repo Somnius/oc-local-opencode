@@ -55,6 +55,20 @@ BarWidget {
     if (root.bar) root.bar.run("omarchy-launch-terminal --dir=\"$(d=$(head -n1 ~/.config/oc/workdir 2>/dev/null); [ -d \"$d\" ] && echo \"$d\" || echo ~)\" oc" + args)
     refreshSoon.restart()
   }
+  // strata monitor needs the engine's URL; llama-swap's /running names it (same
+  // address oc itself uses). Uses a dedicated app-id so Hyprland floats it on
+  // the right side of the screen (see ~/.config/hypr/hyprland.lua), and execs
+  // so q or Ctrl-C closes the terminal cleanly.
+  function openMonitor() {
+    popupOpen = false
+    if (!root.bar || typeof root.bar.run !== "function") return
+    var cmd = 'u=$(curl -sf http://127.0.0.1:6263/running | jq -r \'.running[] | select(.state=="ready") | .proxy\' | head -1); ' +
+              's="$HOME/.local/bin/strata"; ' +
+              'if [ ! -x "$s" ]; then echo "strata CLI not found at $s"; sleep 2; exit 1; fi; ' +
+              'if [ -n "$u" ]; then exec "$s" monitor --url "$u"; else echo "no model loaded"; sleep 2; fi'
+    root.bar.run("setsid uwsm-app -p OOMPolicy=continue -- xdg-terminal-exec --app-id=org.omarchy.strata-monitor --title=" + root.shq("Strata Monitor") + " -e bash -c " + root.shq(cmd))
+    refreshSoon.restart()
+  }
 
   Process {
     id: statusProc
@@ -227,7 +241,8 @@ BarWidget {
       Row {
         spacing: Style.space(6)
         visible: !root.pending && (root.loaded || root.servicesUp)
-        // Unload only when a model is in memory; Stop only when the services run.
+        // Monitor and Unload only when a model is in memory; Stop only when the services run.
+        Button { visible: root.loaded; text: strings.t("monitor"); onClicked: root.openMonitor() }
         Button { visible: root.loaded; iconText: "\u{F0156}"; text: strings.t("unload"); onClicked: root.act("unload") }
         Button { visible: root.servicesUp; iconText: "\u{F04DB}"; text: strings.t("stop"); onClicked: root.act("stop") }
       }

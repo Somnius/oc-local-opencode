@@ -13,6 +13,7 @@
   "ram": "RAM free",
   "open": "Open opencode",
   "native": "Native",
+  "monitor": "Monitor",
   "unload": "Unload",
   "stop": "Stop all",
   "tooltip.none": "oc: no model loaded",
