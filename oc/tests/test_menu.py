@@ -12,7 +12,7 @@ if os.environ.get("OC_MENU_TEST") != "inside":
     if not all(map(shutil.which, ("opencode", "tmux", "unshare", "gum"))):
         print("SKIP: needs opencode, tmux, unshare and gum"); sys.exit(0)
     if len(sys.argv) == 1:            # every case has its own namespace, so they run side by side
-        ps = [subprocess.Popen([sys.executable, __file__, c], stdout=subprocess.PIPE, text=True) for c in ("main", "limits", "private", "agentcfg", "agentfile", "repair", "project", "plain", "pick", "launcher", "guards")]
+        ps = [subprocess.Popen([sys.executable, __file__, c], stdout=subprocess.PIPE, text=True) for c in ("main", "limits", "private", "agentcfg", "agentfile", "repair", "project", "plain", "pick", "pickmissing", "launcher", "guards")]
         for p in ps: print(p.communicate()[0], end="")
         sys.exit(any(p.returncode for p in ps))
     t = tempfile.mkdtemp(prefix="oc-menu-")
@@ -186,6 +186,22 @@ def case_pick():
         r.run("check", str(r.out), "ses_x1"); q = r.run("resume", "ses_x1", str(W / "run/two.json")); import importlib.util as u; m = u.module_from_spec(u.spec_from_file_location("p", W / "lib/oc-pick.py")); m.__spec__.loader.exec_module(m)
         want("every ready-made choice names things that exist", all(t in {i["id"] for i in json.loads((HERE.parent / "catalog/catalog.json").read_text())["items"]} | m.CODER | {"code-smells"} for _, x in m.PRESETS.values() for t in x))
         want("resume brings it back", q.returncode == 0 and (W / "run/two.json").read_text() == r.out.read_text())
+    finally: r.stop()
+
+def case_pickmissing():
+    """A ticked tool that cannot be installed: oc says so and asks, instead of opening a window without it."""
+    r = Rig()
+    try:
+        r.tm("new-session", "-d", "-s", "t", "-x", "110", "-y", "40", "-c", str(W / "proj"), "bash"); time.sleep(1)
+        for answer, code in (("", 1), ("y", 0)):
+            r.out.unlink(missing_ok=True); r.type(f"clear; {W}/lib/oc-pick.py new {r.out}; echo END=$?"); r.key("Enter", wait=1.5)
+            for _ in range(2): r.key("Enter", wait=1)          # kind of session, no goal
+            s = r.shot().splitlines(); rows = [l for l in s[next(i for i, l in enumerate(s) if "Tools for this" in l) + 1:] if l.strip()]
+            for _ in range(next(i for i, l in enumerate(rows) if "no-such-program" in l)): r.key("Down")
+            r.key("x"); r.key("Enter", wait=1); s = r.shot(); r.key("Enter", wait=1); r.key("Enter", wait=2)
+            want("it asks before the window opens", "Not available" in r.shot() and "END=" not in r.shot()) or print(s, r.shot())
+            if answer: r.type(answer)
+            r.key("Enter", wait=1.5); want(f"answer {answer or 'Enter'!r} ends with {code}", f"END={code}" in r.shot()) or print(r.shot())
     finally: r.stop()
 
 def case_launcher():

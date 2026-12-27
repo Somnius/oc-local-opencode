@@ -204,7 +204,7 @@ In a plain `oc` window `/oc` offers to close it and open the same chat with the 
 | `web-browser` | `playwright-cli` (installed with npm) |
 | `ci-fix` (failing GitHub checks) | `gh`, signed in |
 | `office` (Word, Excel, PDF) | LibreOffice, poppler, about 110 MB of its own |
-| `rea` (reverse engineering, [REA](https://www.npmjs.com/package/rea-agents) 7.2.0) | npm with Node.js 22.23.4+, 24.22.1+ or 26.12.1+, about 240 MB of its own |
+| `rea` (reverse engineering, [REA](https://www.npmjs.com/package/rea-agents) 7.2.0) | about 240 MB of its own. It wants Node.js 22.23.4+, 24.22.1+ or 26.12.1+ with npm; without that (Ubuntu and Kubuntu ship older ones) `oc` gets it an own Node.js, 360 MB in all, and leaves yours alone |
 
 With `rea` on, reading a file is allowed; the shell, debuggers and anything that writes ask you first, and with `--auto` they are
 refused. "Always allow" answers of such a session are removed when it ends; one given for the shell earlier in the same project stays and still counts. It is not a sandbox: a program you agree to run has your

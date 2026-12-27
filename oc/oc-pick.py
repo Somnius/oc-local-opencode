@@ -87,12 +87,22 @@ def presets():
 
 
 def install(ids):
-    """Offer to install what the ticked tools still need, here in the terminal."""
+    """Offer to install what the ticked tools still need, here in the terminal. What stays missing is dropped by S.start()."""
     exe = S.LIB / "oc-tools.py"
     cat = S.catalog()
     for i in [i for i in ids if S.missing(cat[i])]:
         subprocess.run([str(exe), "add", i])
-    return [i for i in ids if not S.missing(cat[i])]
+    return ids
+
+
+def without(gone):
+    """Something ticked is not available. opencode's window would cover the reason, so ask here before it opens."""
+    try:
+        yes = input(f"Not available: {', '.join(gone)} (the reason is above). Open the session without it? [y/N] ")
+    except EOFError:
+        yes = ""
+    if yes.strip().lower() not in ("y", "yes"):
+        sys.exit("cancelled")
 
 
 def new(out):
@@ -113,6 +123,9 @@ def new(out):
     sk = top + [s for s in ids if s not in top]
     t = [tools[x] for x in gum("Tools for this session (x switches, enter goes on)", list(tools), [k for k, v in tools.items() if v in on])]
     head = f"Skills for this session{'; the first ' + str(len(top)) + ' match your line' if top else ''}"
+    own = [S.catalog()[i]["skill"] for i in t if S.catalog()[i].get("skill")]
+    if own:
+        head += f" (your tools bring their own: {' '.join(own)})"
     skills = gum(head, sk, [s for s in sk if s in on])
     servers = gum("MCP servers for this session", [r["id"] for r in rows if r["kind"] == "mcp"], [])
     return S.start(out, {"role": role, "skills": skills, "mcp": servers, "tools": install(t)}, cwd)
@@ -170,7 +183,10 @@ def check(out, session=None):
 def main(a):
     n, cmd = len(a), a[0] if a else ""
     if cmd == "new" and n == 2:
-        told("this session", new(a[1]))
+        res = new(a[1])
+        told("this session", res)
+        if res[1]:
+            without(res[1])
     elif cmd == "resume" and n == 3:
         try:
             c = S.load_saved(a[1])
