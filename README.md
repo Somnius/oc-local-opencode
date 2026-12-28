@@ -358,7 +358,9 @@ I also compared most of these with their uncensored versions: [the results](docs
 | `oc setup` | Shows what pictures and clips still need. `oc setup image` or `oc setup video` gets it. |
 | `oc status` | Sessions, the line, the loaded model, VRAM and RAM. |
 | `oc monitor` | Strata's live monitor: speed, GPU, recent requests. |
+| `oc load MODEL` | Loads a model now, so the first message doesn't wait for it. |
 | `oc unload` | Unloads the model now. Asks first if a session is open. |
+| `oc start` | Starts the services without opening anything. No model is loaded. |
 | `oc stop` | Unloads and stops the services too. Asks first if a session is open. |
 | `oc guard on [HOT [RESUME]]` | Pauses the model for a moment when the card reaches HOT °C. `oc guard on 71 60` keeps mine near 75 °C. Off by default; `oc guard off` turns it off again. |
 | `oc log` | Follows the logs. |
@@ -368,6 +370,12 @@ I also compared most of these with their uncensored versions: [the results](docs
 On Omarchy there's also a bar widget. It shows the loaded model, and a click opens a card with the main actions:
 
 <p align="center"><img src="docs/img/widget-bar.png" width="300" alt="Omarchy bar widget showing strata-qwen4"></p>
+
+On KDE Plasma 6 there's a panel widget with the same information. It also lists your models, each with a Load or Unload button:
+
+<p align="center"><img src="docs/img/widget-plasma.png" width="370" alt="Plasma widget with no model loaded, showing VRAM, RAM and a Load button for strata-qwen4"></p>
+
+`oc/install.sh` installs it. Then right-click the panel, choose **Add or Manage Widgets** and add **oc local model**.
 
 ### Roles
 

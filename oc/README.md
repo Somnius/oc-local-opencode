@@ -188,6 +188,17 @@ Don't run both at once: `oc` will ask to stop it.
 
 `install.sh` copies it to `~/.config/omarchy/plugins/`; then `omarchy bar put local.oc --section right`. The zenity `oc gui` stays for other desktops.
 
+## Panel widget (KDE Plasma 6)
+
+`oc/plasma-widget/local.oc` is a Plasma widget (plasmoid). It reads `oc status --json` every 10 s, and every 2 s while its popup is open or a model is loading.
+
+- Panel icon: opencode's mark, dimmed when nothing is loaded. It shows the model name when one is, and turns the highlight color while a request runs or waits.
+- Left click opens the popup: model, queue, sessions, VRAM, RAM, and every model in the llama-swap config with Load or Unload. Below that are Open opencode, Strata monitor (`oc monitor`, which waits for a Strata model if none is loaded), Log, and Stop all or Start services.
+- Middle click opens opencode in Konsole, in the folder named in `~/.config/oc/workdir` (home if none).
+- Load, Unload and Stop run `oc load`, `oc unload` and `oc stop`. They ask with zenity when the model is in use; without zenity the answer is no.
+- `install.sh` installs it with `kpackagetool6`. `OC_NO_WIDGET=1` skips it.
+- VRAM comes from `nvidia-smi`, or on AMD cards from the `amdgpu` driver's files in `/sys/class/drm`.
+
 ## Choosing skills and MCP servers per session
 
 `oc --pick` asks (gum) what kind of session it is, then which tools, skills and MCP servers it gets. The choice is saved per

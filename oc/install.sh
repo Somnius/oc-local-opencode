@@ -48,3 +48,10 @@ if [ "${OC_NO_WIDGET:-}" != 1 ] && command -v omarchy >/dev/null && [ -d ~/.conf
   mkdir -p ~/.config/omarchy/plugins && rm -rf ~/.config/omarchy/plugins/local.oc
   cp -r "$here/omarchy-plugin/local.oc" ~/.config/omarchy/plugins/
 fi
+
+# KDE Plasma 6: a panel widget. Add it with: right-click the panel > Add or Manage Widgets > "oc local model"
+if [ "${OC_NO_WIDGET:-}" != 1 ] && command -v plasmashell >/dev/null && command -v kpackagetool6 >/dev/null; then
+  kpackagetool6 -t Plasma/Applet -u "$here/plasma-widget/local.oc" >/dev/null 2>&1 \
+    || kpackagetool6 -t Plasma/Applet -i "$here/plasma-widget/local.oc" >/dev/null 2>&1 \
+    || echo "NOTE: the Plasma widget could not be installed (kpackagetool6)"
+fi
